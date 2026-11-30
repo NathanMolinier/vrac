@@ -28,6 +28,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import to_hex
 from matplotlib.patches import Patch
 from matplotlib.transforms import Bbox
 
@@ -41,23 +42,48 @@ FIXED_COLORS = (
     ("ossta_noflip", "#b35900"),  # dark orange; must precede "ossta" (first substring match wins)
     ("ossta", "tab:orange"),
 )
+FAMILY_CMAPS = {"synthseg": "Greens", "ossta": "Oranges"}  # shades used when a family has several methods
 FALLBACK_COLORS = ["tab:blue", "tab:red", "tab:purple", "tab:brown",
                    "tab:pink", "tab:gray", "tab:olive", "tab:cyan"]
 
 
+def _family(name: str) -> str | None:
+    name = name.lower()
+    return next((fam for fam in FAMILY_CMAPS if fam in name), None)
+
+
 def model_colors(models: list[str]) -> dict[str, str]:
-    """SynthSeg -> green (noFlip darker), OSSTA -> orange (noFlip darker), remaining models -> blue, then others."""
+    """Give every model a distinct color.
+
+    SynthSeg -> greens, OSSTA -> oranges (noFlip darker). When several models of
+    the same family would share a color (e.g. different OSSTA trainings), they get
+    distinct shades of the family colormap, in the given order. Remaining models
+    -> blue, then other tab colors (then tab20 if there are many).
+    """
     colors = {}
+    families: dict[str, list[str]] = {}
     remaining = []
     for m in models:
-        name = m.lower()
-        color = next((c for key, c in FIXED_COLORS if key in name), None)
-        if color is None:
+        fam = _family(m)
+        if fam is None:
             remaining.append(m)
         else:
-            colors[m] = color
-    for m, c in zip(remaining, FALLBACK_COLORS):
-        colors[m] = c
+            families.setdefault(fam, []).append(m)
+
+    for fam, members in families.items():
+        fixed = [next(c for key, c in FIXED_COLORS if key in m.lower()) for m in members]
+        if len(set(fixed)) == len(fixed):
+            colors.update(zip(members, fixed))
+        else:
+            cmap = plt.get_cmap(FAMILY_CMAPS[fam])
+            shades = np.linspace(0.95, 0.45, len(members))
+            colors.update({m: to_hex(cmap(v)) for m, v in zip(members, shades)})
+
+    used = set(colors.values())
+    pool = [c for c in FALLBACK_COLORS if c not in used]
+    pool += [to_hex(c) for c in plt.get_cmap("tab20").colors if to_hex(c) not in used]
+    for i, m in enumerate(remaining):
+        colors[m] = pool[i % len(pool)]
     return colors
 
 
