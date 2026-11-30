@@ -13,7 +13,7 @@ data_json = {
         "SpatialReference": "orig",
         "GeneratedBy": [
             {
-                "Name": "totalspineseg",
+                "Name": "TotalSpineSeg",
                 "Version": "r20260730",
                 "Repository": "https://github.com/neuropoly/totalspineseg"
             }

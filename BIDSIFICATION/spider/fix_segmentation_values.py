@@ -15,6 +15,8 @@ pred_dir = '/Users/nathan/Desktop/step2_output'
 qc_dir = os.path.join(bids_dataset, 'derivatives', 'qc_fix_segmentation')
 log_file = os.path.join(qc_dir, 'wrong_files.txt')
 
+WRONG_THRESHOLD = 200
+
 
 def fix_values(cur, pred):
     """Remap every cur label to the dominant pred label on its mask.
@@ -82,13 +84,16 @@ def main():
     wrong_files = []
 
     for seg_path in seg_files:
+        seg_img = nib.load(seg_path)
+        seg_data = np.asanyarray(seg_img.dataobj).astype(np.int64)
+        if seg_data.max() <= WRONG_THRESHOLD:
+            continue
+
         pred_file = pred_path_for(os.path.basename(seg_path))
         if not os.path.isfile(pred_file):
             print(f'MISSING prediction, skipped: {seg_path}')
             continue
 
-        seg_img = nib.load(seg_path)
-        seg_data = np.asanyarray(seg_img.dataobj).astype(np.int64)
         pred_data = np.asanyarray(nib.load(pred_file).dataobj).astype(np.int64)
         if pred_data.shape != seg_data.shape:
             print(f'SHAPE mismatch, skipped: {seg_path} '
